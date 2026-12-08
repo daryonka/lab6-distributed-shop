@@ -1,0 +1,3 @@
+db_password = "ChangeMe12345"
+repo_url    = "https://github.com/<user>/<repo>.git"
+my_ip_cidr  = "203.0.113.7/32"
