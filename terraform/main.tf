@@ -1,7 +1,6 @@
 terraform {
   required_providers {
     aws    = { source = "hashicorp/aws", version = "~> 5.0" }
-    random = { source = "hashicorp/random" }
   }
 }
 
@@ -24,14 +23,10 @@ data "aws_ssm_parameter" "al2023" {
   name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
 }
 
-resource "random_id" "suffix" {
-  byte_length = 4
-}
-
 # ---------------------------------------------------------------- security groups
 resource "aws_security_group" "shop" {
   name        = "lab6-shop"
-  description = "Shop: 8080 з інтернету, SSH з моєї IP"
+  description = "Shop: 8080 from internet, SSH from my IP"
   vpc_id      = data.aws_vpc.default.id
 
   ingress {
@@ -56,7 +51,7 @@ resource "aws_security_group" "shop" {
 
 resource "aws_security_group" "warehouse" {
   name        = "lab6-warehouse"
-  description = "Warehouse: 8081 лише від Shop"
+  description = "Warehouse: 8081 from Shop only"
   vpc_id      = data.aws_vpc.default.id
 
   ingress {
@@ -81,7 +76,7 @@ resource "aws_security_group" "warehouse" {
 
 resource "aws_security_group" "bank" {
   name        = "lab6-bank"
-  description = "Bank: 8082 лише від Shop"
+  description = "Bank: 8082 from Shop only"
   vpc_id      = data.aws_vpc.default.id
 
   ingress {
@@ -106,7 +101,7 @@ resource "aws_security_group" "bank" {
 
 resource "aws_security_group" "rds" {
   name        = "lab6-rds"
-  description = "RDS: 3306 лише від security groups сервісів"
+  description = "RDS: 3306 from service security groups only"
   vpc_id      = data.aws_vpc.default.id
 
   ingress {
@@ -123,7 +118,7 @@ resource "aws_security_group" "rds" {
   }
 }
 
-# ---------------------------------------------------------------- RDS + S3
+# ---------------------------------------------------------------- RDS (S3-бакет створюється вручну, див. README)
 resource "aws_db_subnet_group" "db" {
   name       = "lab6-db-subnets"
   subnet_ids = data.aws_subnets.default.ids
@@ -143,11 +138,6 @@ resource "aws_db_instance" "db" {
   multi_az                = false
   skip_final_snapshot     = true
   backup_retention_period = 0
-}
-
-resource "aws_s3_bucket" "data" {
-  bucket        = "lab6-shop-${random_id.suffix.hex}"
-  force_destroy = true # destroy видаляє бакет разом з чеками
 }
 
 # ---------------------------------------------------------------- EC2
@@ -203,7 +193,7 @@ resource "aws_instance" "shop" {
       "DB_NAME=shop",
       "PORT=8080",
       "MODE=${var.mode}",
-      "S3_BUCKET=${aws_s3_bucket.data.bucket}",
+      "S3_BUCKET=${var.bucket_name}",
       "WAREHOUSE_URL=http://${aws_instance.warehouse.private_ip}:8081",
       "BANK_URL=http://${aws_instance.bank.private_ip}:8082",
     ]))
