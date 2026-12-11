@@ -20,7 +20,3 @@ variable "mode" {
   type        = string
   default     = "2pc"
 }
-variable "bucket_name" {
-  description = "Назва S3-бакета, створеного вручну (в Learner Lab Terraform не може створити бакет)"
-  type        = string
-}

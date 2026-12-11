@@ -1,6 +1,8 @@
 terraform {
   required_providers {
     aws    = { source = "hashicorp/aws", version = "~> 5.0" }
+    random = { source = "hashicorp/random", version = "~> 3.0" }
+    null   = { source = "hashicorp/null", version = "~> 3.0" }
   }
 }
 
@@ -118,7 +120,33 @@ resource "aws_security_group" "rds" {
   }
 }
 
-# ---------------------------------------------------------------- RDS (S3-бакет створюється вручну, див. README)
+# ---------------------------------------------------------------- S3 (чеки receipts/ і резервні копії backups/)
+# Ресурс aws_s3_bucket у Learner Lab не працює: політика організації забороняє
+# s3:GetBucketObjectLockConfiguration, який провайдер викликає після створення.
+# Тому бакет створює й видаляє AWS CLI (потрібен встановлений aws і дійсні облікові дані).
+resource "random_id" "suffix" {
+  byte_length = 4
+}
+
+locals {
+  bucket_name = "lab6-shop-${random_id.suffix.hex}"
+}
+
+resource "null_resource" "bucket" {
+  triggers = { name = local.bucket_name }
+
+  provisioner "local-exec" {
+    command = "aws s3 mb s3://${self.triggers.name} --region us-east-1"
+  }
+
+  # terraform destroy: порожнить і видаляє бакет (інстанси на той момент уже видалені)
+  provisioner "local-exec" {
+    when    = destroy
+    command = "aws s3 rb s3://${self.triggers.name} --force --region us-east-1"
+  }
+}
+
+# ---------------------------------------------------------------- RDS
 resource "aws_db_subnet_group" "db" {
   name       = "lab6-db-subnets"
   subnet_ids = data.aws_subnets.default.ids
@@ -193,11 +221,12 @@ resource "aws_instance" "shop" {
       "DB_NAME=shop",
       "PORT=8080",
       "MODE=${var.mode}",
-      "S3_BUCKET=${var.bucket_name}",
+      "S3_BUCKET=${local.bucket_name}",
       "WAREHOUSE_URL=http://${aws_instance.warehouse.private_ip}:8081",
       "BANK_URL=http://${aws_instance.bank.private_ip}:8082",
     ]))
   })
   user_data_replace_on_change = true
+  depends_on                  = [null_resource.bucket]
   tags                        = { Name = "lab6-shop" }
 }

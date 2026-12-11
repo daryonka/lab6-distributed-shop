@@ -12,11 +12,11 @@ up.sh / down.sh
 
 ## Підняти систему в новій сесії Learner Lab
 1. Оновіть облікові дані AWS (`~/.aws/credentials` або змінні середовища) з Learner Lab.
-2. `cp terraform/terraform.tfvars.example terraform/terraform.tfvars` і заповніть (`db_password`, `repo_url`, `my_ip_cidr`).
+2. `cp terraform/terraform.tfvars.example terraform/terraform.tfvars` і заповніть (`db_password`, `repo_url`, `my_ip_cidr`). S3-бакет створювати вручну не потрібно: Terraform створює його сам через AWS CLI (`local-exec`, бо ресурс `aws_s3_bucket` у Learner Lab заблоковано політикою організації). Потрібен встановлений `aws` (`aws --version`). Назва `lab6-shop-<випадковий суфікс>` — у виводі `s3_bucket`.
    Файл `terraform.tfvars` у `.gitignore`.
 3. `./up.sh` — створює все (≈10–15 хв, RDS найдовше). У виводі — `shop_url`.
 4. Перевірка: `curl <shop_url>/health`, `SHOP_URL=<shop_url> python3 tools/lab.py reset`.
-5. `./down.sh` — видаляє все (включно з вмістом бакета).
+5. `./down.sh` — видаляє все, включно з S3-бакетом і його вмістом (`aws s3 rb --force` у destroy-провізіонері).
 
 Для SSH: `ssh -i labsuser.pem ec2-user@<shop_public_ip>` (ключ `vockey`).
 Рівень 1: у `terraform.tfvars` додайте `mode = "simple"` (або на Магазині в `/etc/shop.env` — `MODE=simple`).
